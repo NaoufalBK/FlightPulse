@@ -1,0 +1,3 @@
+-r ../pipeline/requirements.txt
+google-cloud-bigquery>=3.25,<4
+db-dtypes>=1.3,<2

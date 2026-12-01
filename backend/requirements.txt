@@ -1,0 +1,8 @@
+-c requirements.lock
+-r ../requirements.txt
+fastapi==0.163.1
+starlette==1.10.0
+uvicorn[standard]>=0.30,<0.35
+pydantic>=2.8,<3
+pandas>=2.2,<3
+pyarrow>=16,<20

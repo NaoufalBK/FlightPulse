@@ -1,0 +1,7 @@
+[
+  {"icao": "LFPG", "name": "Paris Charles de Gaulle", "country": "France"},
+  {"icao": "EDDF", "name": "Frankfurt Airport", "country": "Germany"},
+  {"icao": "EGLL", "name": "London Heathrow", "country": "United Kingdom"},
+  {"icao": "LEMD", "name": "Adolfo Suárez Madrid–Barajas", "country": "Spain"},
+  {"icao": "EHAM", "name": "Amsterdam Schiphol", "country": "Netherlands"}
+]
