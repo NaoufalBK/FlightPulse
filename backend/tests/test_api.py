@@ -99,6 +99,10 @@ def test_historical_aircraft_filter_and_history(history) -> None:
     }]).to_parquet(folder / "silver_202004.parquet")
 
     assert client.get("/api/ready").status_code == 200
+    overview = client.get("/api/analytics/overview").json()
+    assert overview["archive_month"] == "202004"
+    assert overview["archive_flights"] == overview["archive_aircraft"] == 1
+    assert overview["daily_traffic"] == [{"date": "2020-04-16", "flights": 1}]
     states = client.get("/api/aircraft/states", params={"callsign": "afr", "icao24": aircraft_id}).json()
     assert states["observation_time"] is None
     assert states["states"][0]["observation_time"] == 1587000000

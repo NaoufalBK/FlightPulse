@@ -26,6 +26,10 @@ export type Overview = {
   airborne: number;
   ground: number;
   unknown: number;
+  archive_flights?: number;
+  archive_aircraft?: number;
+  archive_month?: string;
+  daily_traffic?: { date: string; flights: number }[];
 };
 
 export type FlightRecord = {

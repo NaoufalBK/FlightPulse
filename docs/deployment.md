@@ -28,6 +28,16 @@ The API reads the latest named `silver_YYYYMM.parquet` export. Restart the proce
 
 ## Host the portfolio demo
 
+Vercel serves the real April 2020 archive. Package the verified public source into an isolated folder before deploying. The packaging command validates the source checksum, rebuilds Silver, compresses the fields used by the API, and copies the runtime code into that folder.
+
+```powershell
+python -m scripts.run_historical_etl
+python -m scripts.package_vercel_archive data/bronze/zenodo/flightlist_202004.csv.gz output/flightpulse-vercel
+vercel deploy output/flightpulse-vercel --project flightpulse --prod
+```
+
+Verify `/`, `/api/ready`, and `/api/analytics/overview`. Vercel serves the read-only export alongside the dashboard. Run batch ETL or Airflow separately when preparing another archive.
+
 Use a container host that can route HTTPS traffic to container port 8000 and probe `/api/ready`. Choose demo mode for a credential-free deployment. Historical mode additionally needs the Silver export supplied as a read-only runtime file under `/app/data/silver`. The built-in basemap uses public-domain Natural Earth coastline data and has no tile-service dependency.
 
 A static frontend host is also supported. Set `VITE_API_BASE_URL` to the HTTPS backend origin at build time and add the exact frontend origin to `FLIGHTPULSE_CORS_ORIGINS` on the backend. Vite development requests are proxied locally to port 8000.

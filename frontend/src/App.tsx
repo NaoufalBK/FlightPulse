@@ -17,6 +17,7 @@ const pages = {
 type Page = keyof typeof pages;
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 const utc = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const monthFormat = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 const sourceNames: Record<string, string> = {
   "zenodo-historical": "Historical archive",
   synthetic: "Synthetic demo",
@@ -79,6 +80,8 @@ function App() {
   }, [request]);
 
   const historical = states?.source === "zenodo-historical";
+  const month = overview?.archive_month;
+  const monthLabel = month ? monthFormat.format(new Date(`${month.slice(0, 4)}-${month.slice(4, 6)}-01T00:00:00Z`)) : null;
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header className="masthead">
@@ -98,6 +101,7 @@ function App() {
           <div className="source-line">
             <span className="fix-mark" aria-hidden="true" />
             {states ? sourceNames[states.source] ?? states.source : loading ? "Connecting to API" : "Source unavailable"}
+            {historical && monthLabel && <span>· {monthLabel}</span>}
             {states?.source === "opensky" && states.observation_time != null && <span> · {showTime(states.observation_time)} UTC</span>}
           </div>
           <h1>{heading}</h1>
@@ -127,7 +131,7 @@ function App() {
 
 function Summary({ overview, historical }: { overview: Overview; historical: boolean }) {
   const metrics = historical
-    ? [["First reports", overview.observations], ["Aircraft in sample", overview.unique_aircraft]] as const
+    ? [["Archived flights", overview.archive_flights], ["Aircraft in archive", overview.archive_aircraft]] as const
     : [["Observations", overview.observations], ["Unique aircraft", overview.unique_aircraft], ["Airborne", overview.airborne], ["On ground", overview.ground]] as const;
   return <dl className="summary">
     {metrics.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{showNumber(count)}</dd></div>)}
@@ -233,12 +237,33 @@ function Analytics({ overview, historical }: { overview: Overview | null; histor
   const counts = [["Airborne", overview.airborne], ["On ground", overview.ground], ["Status unknown", overview.unknown ?? 0]] as const;
   return <div className="tool-page">
     <Summary overview={overview} historical={historical} />
-    <h2>{historical ? "Archive coverage" : "Observation status"}</h2>
-    {historical ? <p>The archive provides first airborne reports from reconstructed flight records. The explorer summarizes the served sample of up to 5,000 reports.</p>
+    <h2>{historical ? "Daily archive traffic" : "Observation status"}</h2>
+    {historical ? <ArchiveTraffic days={overview.daily_traffic ?? []} />
       : counts.map(([label, count]) => <div className="bar-row" key={label}>
         <span>{label}</span><meter aria-label={label} max={Math.max(1, overview.observations)} value={count} /><strong>{showNumber(count)}</strong>
       </div>)}
   </div>;
+}
+
+function ArchiveTraffic({ days }: { days: NonNullable<Overview["daily_traffic"]> }) {
+  if (!days.length) return <p>Daily totals are unavailable for this archive.</p>;
+  const maximum = Math.max(...days.map(({ flights }) => flights), 1);
+  return <>
+    <p>Flights grouped by the UTC date of their last recorded airborne report.</p>
+    <div className="daily-traffic" aria-hidden="true">
+      {days.map(({ date, flights }) => <div key={date} title={`${date} · ${showNumber(flights)} flights`}>
+        <span style={{ height: `${flights / maximum * 100}%` }} />
+      </div>)}
+    </div>
+    <div className="daily-axis" aria-hidden="true"><span>{days[0].date}</span><span>{days[days.length - 1].date}</span></div>
+    <details>
+      <summary>View daily flight counts</summary>
+      <table>
+        <thead><tr><th scope="col">Date (UTC)</th><th scope="col" className="numeric">Flights</th></tr></thead>
+        <tbody>{days.map(({ date, flights }) => <tr key={date}><td>{date}</td><td className="numeric">{showNumber(flights)}</td></tr>)}</tbody>
+      </table>
+    </details>
+  </>;
 }
 
 function FlightTable({ flights }: { flights: FlightRecord[] }) {

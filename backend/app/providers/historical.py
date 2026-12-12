@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from functools import cached_property
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -8,11 +9,14 @@ from typing import Any
 import pandas as pd
 from pyarrow import ArrowInvalid
 
+from . import HistoricalDataUnavailable
 from .filtering import apply_local_filters
 
 
-class HistoricalDataUnavailable(RuntimeError):
-    """The configured archive cannot be served."""
+HISTORICAL_COLUMNS = (
+    "aircraft_uid", "callsign", "origin", "destination", "firstseen_utc", "lastseen_utc",
+    "latitude_1", "longitude_1", "altitude_1", "latitude_2", "longitude_2", "altitude_2",
+)
 
 
 def finite_number(value: Any) -> float | None:
@@ -45,18 +49,25 @@ class HistoricalProvider:
 
     def _frame(self) -> pd.DataFrame:
         if self._cached_frame is None:
-            columns = [
-                "aircraft_uid", "callsign", "origin", "destination", "firstseen_utc", "lastseen_utc",
-                "latitude_1", "longitude_1", "altitude_1", "latitude_2", "longitude_2", "altitude_2",
-            ]
             try:
-                self._cached_frame = pd.read_parquet(self.export_path(), columns=columns)
+                self._cached_frame = pd.read_parquet(self.export_path(), columns=list(HISTORICAL_COLUMNS))
             except (OSError, ArrowInvalid) as error:
                 raise HistoricalDataUnavailable("The Silver export could not be read.") from error
         return self._cached_frame
 
     def check_ready(self) -> None:
         self._frame()
+
+    @cached_property
+    def archive_summary(self) -> dict[str, Any]:
+        frame = self._frame()
+        days = frame["lastseen_utc"].dt.strftime("%Y-%m-%d").value_counts().sort_index()
+        return {
+            "archive_flights": len(frame),
+            "archive_aircraft": int(frame["aircraft_uid"].nunique()),
+            "archive_month": self.export_path().stem.removeprefix("silver_"),
+            "daily_traffic": [{"date": date, "flights": int(count)} for date, count in days.items()],
+        }
 
     def states(self, query: Any) -> dict[str, Any]:
         frame = self._frame()
@@ -81,6 +92,8 @@ class HistoricalProvider:
             frame = frame[frame["altitude_1"] >= query.min_altitude]
         if query.max_altitude is not None:
             frame = frame[frame["altitude_1"] <= query.max_altitude]
+        if len(frame) > self.state_limit:
+            frame = frame.iloc[[index * len(frame) // self.state_limit for index in range(self.state_limit)]]
         now = datetime.now(timezone.utc)
         rows = [
             {
@@ -95,7 +108,7 @@ class HistoricalProvider:
                 "ingestion_time": now,
                 "source": self.source,
             }
-            for row in frame.head(self.state_limit).itertuples(index=False)
+            for row in frame.itertuples(index=False)
         ]
         return {"source": self.source, "states": apply_local_filters(rows, query), "quota": {}}
 

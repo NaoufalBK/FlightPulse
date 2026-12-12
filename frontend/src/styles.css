@@ -94,6 +94,10 @@ tr.selected { background: #e7e7d9; }
 .prose p { max-width: 68ch; margin-bottom: 12px; }
 .bar-row { display: grid; grid-template-columns: 130px minmax(60px, 520px) 60px; align-items: center; gap: 8px; padding-block: 8px; }
 .bar-row strong { text-align: right; font-family: var(--mono); }
+.daily-traffic { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 190px; max-width: 760px; margin-top: 20px; border-bottom: 1px solid var(--ink); }
+.daily-traffic > div { display: flex; align-items: end; }
+.daily-traffic span { width: 100%; background: var(--accent); }
+.daily-axis { display: flex; justify-content: space-between; max-width: 760px; margin-top: 6px; color: var(--muted); font: .8rem var(--mono); }
 meter { width: 100%; accent-color: var(--accent); }
 .inspector-form { max-width: 42rem; display: grid; gap: 8px; justify-items: start; }
 .inspector-form label { width: 100%; }

@@ -14,7 +14,7 @@ from .config import settings
 from .cache import TTLCache
 from .providers.factory import get_provider
 from .providers.filtering import apply_local_filters
-from .providers.historical import HistoricalDataUnavailable
+from .providers import HistoricalDataUnavailable
 from flightpulse.opensky import OpenSkyRateLimitError
 from .schemas import AIRCRAFT_ID_PATTERN, MAX_EPOCH, AircraftState, FlightRecord, StateQuery, StatesResponse, TrackResponse
 
@@ -188,7 +188,7 @@ def analytics_overview() -> dict[str, object]:
     states = payload["states"]
     airborne = sum(state.get("on_ground") is False for state in states)
     ground = sum(state.get("on_ground") is True for state in states)
-    return {
+    overview = {
         "source": payload["source"],
         "unique_aircraft": len({state["icao24"] for state in states}),
         "observations": len(states),
@@ -196,6 +196,9 @@ def analytics_overview() -> dict[str, object]:
         "ground": ground,
         "unknown": len(states) - airborne - ground,
     }
+    if settings.data_mode == "historical":
+        overview.update(get_provider().archive_summary)
+    return overview
 
 
 @app.get("/api/analytics/countries")

@@ -1,7 +1,6 @@
 from functools import lru_cache
 
 from .opensky import OpenSkyProvider
-from .historical import HistoricalProvider
 from .synthetic import SyntheticProvider
 from ..config import settings
 
@@ -11,5 +10,7 @@ def get_provider():
     if settings.data_mode == "live":
         return OpenSkyProvider()
     if settings.data_mode == "historical":
+        from .historical import HistoricalProvider
+
         return HistoricalProvider()
     return SyntheticProvider()
