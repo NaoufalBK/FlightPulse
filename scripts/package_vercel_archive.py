@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from backend.app.providers.historical import HISTORICAL_COLUMNS
 from pipeline.src.historical import bronze_to_silver
+from pipeline.src.gold import publish_insights
 
 
 APRIL_2020_SHA256 = "f67a90477a7af2544424c5c742f870d6f6c6c7fbe3523f5b03157980a0e1b64a"
@@ -54,6 +55,11 @@ def main() -> None:
         if projected.stat().st_size >= 95_000_000:
             parser.error("The projected archive is too large for the Vercel Hobby upload")
         projected.replace(target)
+    with TemporaryDirectory() as folder:
+        publish_insights(frame, target, Path(folder))
+        gold = args.deployment_root / "data" / "gold" / "202004"
+        gold.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(folder) / "202004" / "insights.json", gold / "insights.json")
     stage_sources(args.deployment_root)
     print(f"Packaged {len(frame):,} flight records in {target.stat().st_size / 1e6:.1f} MB")
 

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { FormEvent } from "react";
 import { fetchAirportFlights, fetchFlights, fetchOverview, fetchPipelineStatus, fetchStates, fetchTrack, inspectOperation, inspectUrl, operations } from "./api";
 import type { AircraftState, FlightRecord, Overview, PipelineStatus, StatesResponse, TrackResponse } from "./types";
+import Insights from "./Insights";
 import { hasPosition } from "./types";
 
 const AirspaceMap = lazy(() => import("./AirspaceMap"));
@@ -48,8 +49,15 @@ function App() {
   const [request, setRequest] = useState({ callsign: "", ground: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [airport, setAirport] = useState("LFPG");
   const [historyId, setHistoryId] = useState("");
+  const exampleId = selected?.icao24 || historyId || states?.states[0]?.icao24 || "";
   const heading = page === "explorer" ? "Airspace explorer" : pages[page];
+
+  function navigate(next: Page) {
+    setPage(next);
+    window.scrollTo(0, 0);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,12 +94,12 @@ function App() {
     <a className="skip" href="#main">Skip to content</a>
     <header className="masthead">
       <div className="masthead-inner">
-        <button className="wordmark" onClick={() => setPage("explorer")} aria-label="FlightPulse home">
+        <button className="wordmark" onClick={() => navigate("explorer")} aria-label="FlightPulse home">
           <span className="fix-mark" aria-hidden="true" />FlightPulse
         </button>
         <nav aria-label="Main navigation">
           {Object.entries(pages).map(([key, label]) => <button key={key}
-            aria-current={page === key ? "page" : undefined} onClick={() => setPage(key as Page)}>{label}</button>)}
+            aria-current={page === key ? "page" : undefined} onClick={() => navigate(key as Page)}>{label}</button>)}
         </nav>
       </div>
     </header>
@@ -110,16 +118,18 @@ function App() {
         {(page === "explorer" || page === "analytics") && <button className="button" disabled={loading} onClick={() => setRequest({ ...request })}>{loading ? "Loading…" : "Refresh data"}</button>}
       </header>
       {error && (page === "explorer" || page === "analytics") && <p className="notice" role="alert">{error}{states && !error.startsWith("Traffic summary") ? " Showing the last loaded observations." : ""}</p>}
-      {page === "explorer" && <Dashboard
+      {page === "explorer" && <Dashboard initialFilters={request}
         states={states} loading={loading} selected={selected} onSelect={setSelected} overview={overview}
         apply={(callsign, ground) => setRequest({ callsign, ground })}
-        openHistory={(id) => { setHistoryId(id); setPage("history"); }}
+        openHistory={(id) => { setHistoryId(id); navigate("history"); }}
       />}
-      {page === "analytics" && <Analytics overview={overview} historical={historical} />}
-      {page === "history" && <History initialId={historyId || (states?.source === "synthetic" ? "3c6444" : "")} historical={historical} />}
-      {page === "airports" && <Airports />}
+      {page === "analytics" && (overview?.gold
+        ? <Insights report={overview.gold} openAirport={(code) => { setAirport(code); navigate("airports"); }} />
+        : <Analytics overview={overview} historical={historical} />)}
+      {page === "history" && <History initialId={exampleId} historical={historical} />}
+      {page === "airports" && <Airports initialCode={airport} historical={historical} />}
       {page === "monitoring" && <Monitoring />}
-      {page === "inspector" && <Inspector />}
+      {page === "inspector" && <Inspector exampleId={exampleId} />}
       {page === "about" && <About />}
       <footer className="site-footer">
         <span>FlightPulse</span>
@@ -140,7 +150,8 @@ function Summary({ overview, historical }: { overview: Overview; historical: boo
 
 const pageSize = 10;
 
-function Dashboard({ states, overview, loading, selected, onSelect, apply, openHistory }: {
+function Dashboard({ states, overview, loading, selected, onSelect, apply, openHistory, initialFilters }: {
+  initialFilters: { callsign: string; ground: string };
   states: StatesResponse | null;
   overview: Overview | null;
   loading: boolean;
@@ -149,8 +160,8 @@ function Dashboard({ states, overview, loading, selected, onSelect, apply, openH
   apply: (callsign: string, ground: string) => void;
   openHistory: (id: string) => void;
 }) {
-  const [callsign, setCallsign] = useState("");
-  const [ground, setGround] = useState("");
+  const [callsign, setCallsign] = useState(initialFilters.callsign);
+  const [ground, setGround] = useState(initialFilters.ground);
   const [offset, setOffset] = useState(0);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const historical = states?.source === "zenodo-historical";
@@ -178,6 +189,8 @@ function Dashboard({ states, overview, loading, selected, onSelect, apply, openH
           <option value="">All statuses</option><option value="false">Airborne</option><option value="true">On ground</option>
         </select></label>}
         <button className="button primary" disabled={loading}>Apply filters</button>
+        {(initialFilters.callsign || initialFilters.ground) && <button className="button" type="button" disabled={loading}
+          onClick={() => { setCallsign(""); setGround(""); setOffset(0); apply("", ""); }}>Clear filters</button>}
       </form>
       {overview && <Summary overview={overview} historical={historical} />}
     </div>
@@ -237,6 +250,7 @@ function Analytics({ overview, historical }: { overview: Overview | null; histor
   const counts = [["Airborne", overview.airborne], ["On ground", overview.ground], ["Status unknown", overview.unknown ?? 0]] as const;
   return <div className="tool-page">
     <Summary overview={overview} historical={historical} />
+    {historical && <p className="notice">Silver totals only. Rebuild Gold with the historical ETL and restart the API to unlock network insights.</p>}
     <h2>{historical ? "Daily archive traffic" : "Observation status"}</h2>
     {historical ? <ArchiveTraffic days={overview.daily_traffic ?? []} />
       : counts.map(([label, count]) => <div className="bar-row" key={label}>
@@ -287,7 +301,8 @@ function useRequest<T>() {
     catch (failure) { setError(errorMessage(failure)); }
     finally { setPending(false); }
   }
-  return { result, error, pending, run };
+  function clear() { setError(null); setResult(null); }
+  return { result, error, pending, run, clear };
 }
 
 function History({ initialId, historical }: { initialId: string; historical: boolean }) {
@@ -315,20 +330,21 @@ function History({ initialId, historical }: { initialId: string; historical: boo
   </div>;
 }
 
-function Airports() {
-  const [icao, setIcao] = useState("LFPG");
+function Airports({ initialCode, historical }: { initialCode: string; historical: boolean }) {
+  const [icao, setIcao] = useState(initialCode);
   const [direction, setDirection] = useState<"arrivals" | "departures">("arrivals");
   const { result, error, pending, run } = useRequest<FlightRecord[]>();
   return <div className="tool-page">
     <form className="filter-form" onSubmit={(event) => { event.preventDefault(); void run(() => fetchAirportFlights(icao, direction)); }}>
-      <label>Airport ICAO<input required pattern="[A-Z]{4}" title="Four-letter ICAO airport code" maxLength={4} value={icao} onChange={(event) => setIcao(event.target.value.toUpperCase())} /></label>
+      <label>Airport code<input required pattern={historical ? "[A-Z0-9]{4}" : "[A-Z]{4}"} title={historical ? "Four-character archive airport code" : "Four-letter ICAO airport code"} maxLength={4} value={icao} onChange={(event) => setIcao(event.target.value.toUpperCase())} /></label>
       <label>Direction<select value={direction} onChange={(event) => setDirection(event.target.value as typeof direction)}>
         <option value="arrivals">Arrivals</option><option value="departures">Departures</option>
       </select></label>
       <button className="button primary" disabled={pending}>{pending ? "Searching…" : "Search airport"}</button>
     </form>
     {error && <p className="notice" role="alert">{error}</p>}
-    {result && <><h2>{showNumber(result.length)} flight records</h2><FlightTable flights={result} /></>}
+    {result && <><h2>{showNumber(result.length)} flight records</h2>
+      {historical && result.length === 2000 && <p>Showing the first 2,000 records. See Traffic for full airport totals.</p>}<FlightTable flights={result} /></>}
   </div>;
 }
 
@@ -345,15 +361,18 @@ function Monitoring() {
   }, []);
   return <div className="tool-page">
     {error ? <p className="notice" role="alert">{error}</p> : status
-      ? <><h2>Data source</h2><p>{status.message}</p><p>Configured mode: <code>{status.mode}</code></p></>
+      ? <><h2>Data source</h2><p>{status.message}</p>
+          {status.mode === "historical" && <p>{status.gold_ready
+            ? "Gold · Verified monthly snapshot with daily traffic, airport activity and route rankings."
+            : "Gold is missing or out of date. Run the historical ETL and restart the API."}</p>}<p>Configured mode: <code>{status.mode}</code></p></>
       : <p role="status">Loading pipeline status…</p>}
   </div>;
 }
 
-function Inspector() {
+function Inspector({ exampleId }: { exampleId: string }) {
   const [operation, setOperation] = useState<keyof typeof operations>("states");
   const [parameters, setParameters] = useState("{}");
-  const { result, error, pending, run } = useRequest<{ url: string; data: unknown }>();
+  const { result, error, pending, run, clear } = useRequest<{ url: string; data: unknown }>();
   const endpoint = operations[operation];
   return <div className="tool-page">
     <form className="inspector-form" onSubmit={(event) => {
@@ -364,7 +383,13 @@ function Inspector() {
         return { url, data: await inspectOperation(operation, input) };
       });
     }}>
-      <label>Operation<select value={operation} onChange={(event) => setOperation(event.target.value as typeof operation)}>
+      <label>Operation<select disabled={pending} value={operation} onChange={(event) => {
+        const next = event.target.value as typeof operation;
+        clear();
+        setOperation(next);
+        setParameters(next === "arrivals" || next === "departures" ? '{"icao":"LFPG"}'
+          : next === "track" && exampleId ? JSON.stringify({ icao24: exampleId }) : "{}");
+      }}>
         {Object.entries(operations).map(([key, item]) => <option value={key} key={key}>GET {item.path}</option>)}
       </select></label>
       <label>Query parameters (JSON)<textarea aria-describedby="parameters" rows={4} value={parameters} onChange={(event) => setParameters(event.target.value)} /></label>
@@ -379,7 +404,7 @@ function Inspector() {
 function About() {
   return <div className="tool-page prose">
     <h2>Data and attribution</h2>
-    <p>FlightPulse serves historical flight records from a monthly Silver export. The archive marks the first and last airborne reports per flight. Airport fields are estimates derived from observed trajectories.</p>
+    <p>FlightPulse serves historical flight records from a monthly Silver export. Traffic uses the corresponding Gold snapshot for network KPIs and forecast comparisons when available. The archive marks the first and last airborne reports per flight. Airport fields are estimates derived from observed trajectories.</p>
     <p>Synthetic demo data is supplied by FlightPulse. The OpenSky live mode requires separate authorization and server-side credentials.</p>
     <p>Historical data by Xavier Olive, Martin Strohmeier and Jannis Lübbe from <a href="https://doi.org/10.5281/zenodo.5378074">The OpenSky Network 2020 archive</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. FlightPulse normalizes the source records and plots their first reported positions.</p>
     <p>Original interface refinement by Unslop / @heydamir, CC BY 4.0.</p>

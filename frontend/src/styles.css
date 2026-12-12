@@ -128,3 +128,76 @@ details { margin-block: 12px; }
   th, td { padding: 8px 5px; }
   table { font-size: .8rem; }
 }
+
+.network-totals {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 0;
+  border-block: 1px solid var(--ink);
+  padding-block: 20px;
+  gap: 20px;
+}
+.network-totals dt { color: var(--muted); font-size: .9rem; }
+.network-totals dd {
+  margin: 5px 0 0;
+  font: clamp(1.4rem, 2.5vw, 2.5rem)/1.15 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+.insight-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 36px;
+  padding-block: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.insights h2 { margin-bottom: 8px; font-size: 1.85rem; }
+.insights p { font-size: .93rem; color: var(--muted); }
+.insights table { margin-block: 16px; }
+.insights :is(th, td):not(:first-child) { text-align: right; }
+.insights td:first-child { white-space: nowrap; }
+.insights td { font-variant-numeric: tabular-nums; }
+.insights details { margin: 16px 0 0; }
+.insights summary { color: #7d301d; cursor: pointer; font-size: .88rem; }
+.insights .record-button { font-family: var(--mono); }
+.traffic-plot {
+  display: flex;
+  height: 190px;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--ink);
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+}
+.traffic-plot button {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  display: flex;
+  align-items: end;
+  padding: 0 1px;
+}
+.traffic-plot span { background: #34635f; width: 100%; }
+.traffic-plot button:is(:hover, [aria-pressed=true]) span { background: var(--accent); }
+.insights .daily-axis { max-width: none; }
+.day-readout { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.day-readout strong { color: var(--accent); }
+.outlook { padding: 22px; background: #e5e9dd; }
+.outlook table { margin-block: 12px 18px; }
+.outlook th, .outlook td { padding-inline: 4px; }
+.rankings { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.coverage { padding-top: 24px; max-width: 84ch; }
+.coverage p + p { margin-top: 8px; }
+.inspector-form select { max-width: 100%; width: 100%; }
+.inspector-form { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 980px) {
+  .insight-columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .network-totals { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 560px) {
+  .network-totals { grid-template-columns: repeat(2, 1fr); }
+  .traffic-plot { height: 155px; }
+  .outlook { padding: 14px; }
+  .filter-form label { min-width: 0; }
+  .filter-form select { width: 100%; }
+  .pagination { flex-wrap: wrap; }
+  .record-name { overflow-wrap: anywhere; }
+}

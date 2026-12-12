@@ -33,7 +33,13 @@ app.add_middleware(
 )
 state_cache = TTLCache[dict](ttl_seconds=15, max_entries=24)
 AircraftId = Annotated[str, PathParam(pattern=AIRCRAFT_ID_PATTERN)]
-AirportId = Annotated[str, PathParam(pattern=r"^[a-zA-Z]{4}$")]
+AirportId = Annotated[str, PathParam(pattern=r"^[a-zA-Z0-9]{4}$")]
+
+
+def _airport_code(code: str) -> str:
+    if settings.data_mode != "historical" and not code.isalpha():
+        raise HTTPException(status_code=422, detail="Use a four-letter ICAO airport code")
+    return code.upper()
 
 
 def _states_payload(query: StateQuery, *, own: bool = False) -> dict:
@@ -154,13 +160,13 @@ def flights(begin: int | None = None, end: int | None = None) -> list[FlightReco
 @app.get("/api/airports/{icao}/arrivals", response_model=list[FlightRecord])
 def arrivals(icao: AirportId, begin: int | None = None, end: int | None = None) -> list[FlightRecord]:
     begin, end = _bounded_interval(begin, end)
-    return [FlightRecord(**flight) for flight in get_provider().flights(operation="arrival", airport=icao.upper(), begin=begin, end=end)]
+    return [FlightRecord(**flight) for flight in get_provider().flights(operation="arrival", airport=_airport_code(icao), begin=begin, end=end)]
 
 
 @app.get("/api/airports/{icao}/departures", response_model=list[FlightRecord])
 def departures(icao: AirportId, begin: int | None = None, end: int | None = None) -> list[FlightRecord]:
     begin, end = _bounded_interval(begin, end)
-    return [FlightRecord(**flight) for flight in get_provider().flights(operation="departure", airport=icao.upper(), begin=begin, end=end)]
+    return [FlightRecord(**flight) for flight in get_provider().flights(operation="departure", airport=_airport_code(icao), begin=begin, end=end)]
 
 
 def _aircraft_id(icao24: str) -> str:
@@ -246,8 +252,10 @@ def pipeline_status() -> dict[str, object]:
     historical = settings.data_mode == "historical"
     if historical:
         export = get_provider().export_path().name
+        gold_ready = get_provider().insights is not None
     return {
         "configured": historical,
+        "gold_ready": gold_ready if historical else False,
         "mode": settings.data_mode,
         "message": f"Serving {export} from the local Silver layer." if historical else "This data mode does not read a Silver export.",
     }

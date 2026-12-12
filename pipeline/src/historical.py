@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Iterator
 
 import pandas as pd
 import requests
+
+from .gold import publish_insights
 
 
 ZENODO_RECORD_URL = "https://zenodo.org/records/5378074"
@@ -104,8 +105,8 @@ def bronze_to_silver(path: Path, output_dir: Path) -> pd.DataFrame:
         parsed = parsed.fillna(pd.to_datetime(numeric, unit="s", utc=True, errors="coerce"))
         frame[f"{column}_utc"] = parsed
     frame["callsign"] = frame["callsign"].astype("string").str.strip().replace("", pd.NA)
-    frame["origin"] = frame["origin"].astype("string").str.upper()
-    frame["destination"] = frame["destination"].astype("string").str.upper()
+    frame["origin"] = frame["origin"].astype("string").str.strip().str.upper()
+    frame["destination"] = frame["destination"].astype("string").str.strip().str.upper()
     frame["duration_seconds"] = (frame["lastseen_utc"] - frame["firstseen_utc"]).dt.total_seconds()
     frame["observation_date"] = pd.to_datetime(frame["day"], utc=True, errors="coerce").dt.date
     identities = zip(frame["aircraft_uid"], frame["firstseen_utc"], frame["lastseen_utc"])
@@ -120,13 +121,15 @@ def bronze_to_silver(path: Path, output_dir: Path) -> pd.DataFrame:
     return frame
 
 
-def silver_to_gold(frame: pd.DataFrame, output_dir: Path) -> pd.DataFrame:
+def silver_to_gold(frame: pd.DataFrame, output_dir: Path, silver_path: Path | None = None) -> pd.DataFrame:
     gold = frame.groupby(["observation_date", "origin", "destination"], dropna=False).agg(
         flights=("flight_id", "nunique"),
         unique_aircraft=("aircraft_uid", "nunique"),
         mean_duration_seconds=("duration_seconds", "mean"),
     ).reset_index()
     output_dir.mkdir(parents=True, exist_ok=True)
+    if silver_path is not None:
+        publish_insights(frame, silver_path, output_dir)
     _write_parquet(gold, output_dir / "traffic_daily.parquet")
     return gold
 

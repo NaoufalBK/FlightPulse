@@ -16,6 +16,11 @@
 bronze
 data/*
 !data/silver
+!data/gold
+data/gold/*
+!data/gold/202004
+data/gold/202004/*
+!data/gold/202004/insights.json
 data/silver/*
 !data/silver/silver_202004.parquet
 frontend/dist

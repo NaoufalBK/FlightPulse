@@ -19,7 +19,24 @@ export type StatesResponse = {
   quota?: Record<string, string>;
 };
 
+export type GoldReport = {
+  metrics: {
+    flights: number; aircraft: number; daily_average: number; peak_date: string; peak_flights: number;
+    median_minutes: number | null; p90_minutes: number | null; valid_durations: number;
+    airports: number; movements: number; routes: number; routed_flights: number;
+    missing_endpoint: number; same_airport: number; route_coverage_pct: number; top10_route_pct: number | null;
+  };
+  daily: { date: string; flights: number; aircraft: number; change_pct: number | null }[];
+  airports: { airport: string; arrivals: number; departures: number; movements: number; net_arrivals: number }[];
+  routes: { origin: string; destination: string; flights: number }[];
+  forecast: {
+    date: string; ridge: number; weekly: number; ridge_mae: number; weekly_mae: number;
+    backtest: { date: string; actual: number; ridge: number; weekly: number }[];
+  } | null;
+};
+
 export type Overview = {
+  gold?: GoldReport;
   source: string;
   observations: number;
   unique_aircraft: number;
@@ -46,7 +63,7 @@ export type TrackResponse = {
   path: { time: number | null; latitude: number | null; longitude: number | null; baro_altitude: number | null }[];
 };
 
-export type PipelineStatus = { mode: string; configured: boolean; message: string };
+export type PipelineStatus = { mode: string; configured: boolean; gold_ready: boolean; message: string };
 
 export type Plottable = AircraftState & { latitude: number; longitude: number };
 

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import datetime, timezone
 from functools import cached_property
 from math import isfinite
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import pandas as pd
@@ -36,6 +39,7 @@ class HistoricalProvider:
 
     def __init__(self, root: Path | None = None) -> None:
         self.root = root or Path(__file__).resolve().parents[3]
+        self._load_lock = Lock()
         self._cached_frame: pd.DataFrame | None = None
 
     def export_path(self) -> Path:
@@ -48,7 +52,9 @@ class HistoricalProvider:
         return paths[-1]
 
     def _frame(self) -> pd.DataFrame:
-        if self._cached_frame is None:
+        with self._load_lock:
+            if self._cached_frame is not None:
+                return self._cached_frame
             try:
                 self._cached_frame = pd.read_parquet(self.export_path(), columns=list(HISTORICAL_COLUMNS))
             except (OSError, ArrowInvalid) as error:
@@ -59,8 +65,41 @@ class HistoricalProvider:
         self._frame()
 
     @cached_property
+    def insights(self) -> dict[str, Any] | None:
+        silver = self.export_path()
+        month = silver.stem.removeprefix("silver_")
+        path = self.root / "data" / "gold" / month / "insights.json"
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+            with silver.open("rb") as source:
+                checksum = hashlib.file_digest(source, "sha256").hexdigest()
+            if report["silver_sha256"] != checksum or report["month"] != month:
+                return None
+            if not all(isinstance(report[key], list) for key in ("daily", "routes", "airports")):
+                return None
+            if report["forecast"] is not None and not isinstance(report["forecast"]["backtest"], list):
+                return None
+            if report["metrics"]["flights"] != len(self._frame()):
+                return None
+            if sum(day["flights"] for day in report["daily"]) != len(self._frame()):
+                return None
+            return report
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    @cached_property
     def archive_summary(self) -> dict[str, Any]:
         frame = self._frame()
+        if self.insights is not None:
+            return {
+                "archive_flights": self.insights["metrics"]["flights"],
+                "archive_aircraft": self.insights["metrics"]["aircraft"],
+                "archive_month": self.insights["month"],
+                "daily_traffic": [
+                    {"date": day["date"], "flights": day["flights"]} for day in self.insights["daily"]
+                ],
+                "gold": self.insights,
+            }
         days = frame["lastseen_utc"].dt.strftime("%Y-%m-%d").value_counts().sort_index()
         return {
             "archive_flights": len(frame),

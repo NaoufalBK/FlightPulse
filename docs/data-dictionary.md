@@ -18,6 +18,6 @@
 
 ## Historical flight-list fields
 
-The Zenodo connector preserves the CC-BY flight-list source columns, including `callsign`, `number`, anonymized `aircraft_uid`, `typecode`, `origin`, `destination`, `firstseen`, `lastseen`, `day`, and first/last detected position and altitude fields. Silver adds UTC timestamps, duration and a deterministic `flight_id`; Gold aggregates flights by observation date and origin/destination.
+The Zenodo connector preserves the CC-BY flight-list source columns, including `callsign`, `number`, anonymized `aircraft_uid`, `typecode`, `origin`, `destination`, `firstseen`, `lastseen`, `day`, and first/last detected position and altitude fields. Silver adds UTC timestamps, duration and a deterministic `flight_id`. Gold includes the source-day aggregate and [monthly network, airport and route tables](../README.md#gold-tables).
 
 The API uses the existing `icao24` field for the archive's anonymized aircraft UUID. Each mapped observation is the first airborne report for a flight; the observation timestamp is its original UTC time. Archive tracks expose the first and last reported positions. Ground speed and geometric altitude are unavailable in this archive.

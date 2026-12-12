@@ -57,7 +57,7 @@ def flight_ingestion_pipeline():
         import pandas as pd
 
         frame = pd.read_parquet(metadata["silver_path"])
-        gold = silver_to_gold(frame, ROOT / "data" / "gold")
+        gold = silver_to_gold(frame, ROOT / "data" / "gold", Path(metadata["silver_path"]))
         return {**metadata, "gold_path": str(ROOT / "data" / "gold" / "traffic_daily.parquet"), "gold_count": len(gold)}
 
     @task
@@ -75,6 +75,8 @@ def flight_ingestion_pipeline():
                 and silver["longitude_1"].dropna().between(-180, 180).all()
             ),
             "gold_non_empty": len(gold) > 0,
+            "gold_reconciled": int(gold["flights"].sum()) == len(silver),
+            "insights_ready": (ROOT / "data" / "gold" / metadata["month"] / "insights.json").is_file(),
             "gold_counts_non_negative": bool((gold["flights"] >= 0).all() and (gold["unique_aircraft"] >= 0).all()),
         }
         if not all(checks.values()):

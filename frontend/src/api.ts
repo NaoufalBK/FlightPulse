@@ -6,6 +6,7 @@ type Parameter = string | number | boolean;
 type Parameters = Record<string, Parameter | Parameter[]>;
 
 export const operations = {
+  overview: { path: "/api/analytics/overview", parameters: "No parameters. Historical mode includes the Gold report when available." },
   states: { path: "/api/aircraft/states", parameters: "callsign, icao24, timestamp, lamin, lomin, lamax, lomax, extended" },
   ownStates: { path: "/api/aircraft/own-states", parameters: "icao24, timestamp" },
   flights: { path: "/api/flights", parameters: "begin, end" },

@@ -4,7 +4,7 @@
   "buildCommand": "npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build",
   "functions": {
     "app.py": {
-      "includeFiles": "data/silver/silver_202004.parquet",
+      "includeFiles": "data/{silver/silver_202004.parquet,gold/202004/insights.json}",
       "excludeFiles": "{frontend/node_modules/**,frontend/src/**,backend/tests/**,airflow/**,gcp/**,pipeline/**,scripts/**,sql/**}"
     }
   }

@@ -42,7 +42,7 @@ function Observations({ records, selected, onSelect }: {
       }).on("click", () => onSelect(record)).addTo(group);
     }
     if (records.length) {
-      map.fitBounds(L.latLngBounds(records.map(position)), { padding: [28, 28], maxZoom: 6 });
+      map.fitBounds(L.latLngBounds(records.map(position)), { padding: [28, 28], maxZoom: 6, animate: false });
     }
     return () => { group.remove(); };
   }, [map, records, onSelect]);
@@ -61,7 +61,7 @@ export default function AirspaceMap(props: Parameters<typeof Observations>[0]) {
   return <div className="map-frame" role="region" aria-label="Aircraft observation map">
     <MapContainer center={[26, 0]} zoom={2} minZoom={0} maxZoom={9} zoomSnap={0.25}
       maxBounds={[[-85, -180], [85, 180]]}
-      preferCanvas scrollWheelZoom={false} className="map">
+      preferCanvas zoomAnimation={false} scrollWheelZoom={false} className="map">
       <GeoJSON data={land as unknown as GeoJsonObject} interactive={false}
         attribution='Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>'
         style={{ color: "#89988c", weight: 1, fillColor: "#ede7d4", fillOpacity: 1 }}
