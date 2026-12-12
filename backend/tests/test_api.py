@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app import main
 from pipeline.src.gold import publish_insights
+from scripts import run_historical_etl
 from backend.app.cache import TTLCache
 from backend.app.providers.historical import HistoricalProvider
 
@@ -146,3 +147,32 @@ def test_gold_snapshot_must_match_served_silver(history, monkeypatch):
     assert "gold" not in client.get("/api/analytics/overview").json()
     (folder.parent / "gold" / "202004" / "insights.json").write_text("{", encoding="utf-8")
     assert HistoricalProvider(history.root).insights is None
+
+
+def test_offline_month_from_bronze_to_dashboard(history, monkeypatch):
+    """Run the same CLI as the README from a cached, deterministic fixture."""
+    monkeypatch.setattr(run_historical_etl, "ROOT", history.root)
+    monkeypatch.setenv("FLIGHTPULSE_HISTORICAL_MONTH", "202004")
+    bronze = history.root / "data" / "bronze" / "zenodo"
+    bronze.mkdir(parents=True)
+    starts = pd.date_range("2020-04-01", periods=30, tz="UTC")
+    records = pd.DataFrame({
+        "firstseen": starts, "lastseen": starts + pd.offsets.Hour(), "day": starts,
+        "aircraft_uid": "22bb33cc-1234-4321-9876-123456789abc", "callsign": "TEST",
+        "origin": " k1a2 ", "destination": "LFPG",
+        "latitude_1": 47, "longitude_1": 2, "altitude_1": 1000,
+        "latitude_2": 49, "longitude_2": 3, "altitude_2": 1200,
+    })
+    pd.concat([records, records.head(3)]).to_csv(bronze / "flightlist_202004.csv.gz", index=False)
+    run_historical_etl.main()
+
+    assert client.get("/api/ready").is_success
+    assert client.get("/api/pipeline/status").json()["gold_ready"]
+    report = client.get("/api/analytics/overview").json()["gold"]
+    assert report["metrics"]["flights"] == 30
+    assert report["metrics"]["aircraft"] == 1
+    assert report["metrics"]["median_minutes"] == 60
+    assert report["routes"] == [{"origin": "K1A2", "destination": "LFPG", "flights": 30}]
+    assert len(client.get("/api/airports/K1A2/departures").json()) == 30
+    assert len(report["forecast"]["backtest"]) == 9
+    assert report["forecast"]["ridge_mae"] == report["forecast"]["weekly_mae"] == 0

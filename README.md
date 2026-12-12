@@ -185,6 +185,8 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
+The [offline historical integration test](backend/tests/test_api.py) runs the CLI against a generated 30-day archive with duplicate records. It verifies the API totals, normalized airport search, duration and forecast without a download.
+
 GitHub Actions runs the Python and frontend suites, builds the Docker image, and checks that its readiness endpoint, dashboard, and synthetic API work together.
 
 ## Data attribution
